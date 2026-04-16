@@ -16,5 +16,21 @@ export function resolvePreviewUrl(previewUrl?: string | null): string {
 
   const base = API_BASE.replace(/\/+$/, '');
   const path = trimmed.replace(/^\/+/, '');
-  return `${base}/${path}`;
+  const url = `${base}/${path}`;
+
+  if (typeof window === 'undefined') {
+    return url;
+  }
+
+  const token = window.localStorage.getItem('carsoo_admin_token');
+  if (!token) {
+    return url;
+  }
+
+  if (!/^api\/admin\/assets\/\d+\/preview(?:\?.*)?$/i.test(path)) {
+    return url;
+  }
+
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}token=${encodeURIComponent(token)}`;
 }
