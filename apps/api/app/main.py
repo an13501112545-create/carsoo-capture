@@ -109,14 +109,27 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def require_admin(authorization: str = Header(...)) -> Dict[str, Any]:
-    if not authorization.startswith("Bearer "):
+def require_admin(authorization: str | None = Header(None), token: str | None = None) -> Dict[str, Any]:
+    raw_token: str | None = None
+
+    if authorization:
+        if not authorization.startswith("Bearer "):
+            raise HTTPException(status_code=401, detail="Missing bearer token")
+        raw_token = authorization.replace("Bearer ", "", 1)
+    elif token:
+        raw_token = token
+
+    if not raw_token:
         raise HTTPException(status_code=401, detail="Missing bearer token")
-    token = authorization.replace("Bearer ", "")
+
     try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"], issuer=JWT_ISSUER)
+        payload = jwt.decode(raw_token, JWT_SECRET, algorithms=["HS256"], issuer=JWT_ISSUER)
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail="Invalid token") from exc
+
+    if payload.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+
     return payload
 
 
